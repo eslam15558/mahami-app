@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p apk
-          tag="${APK_TAG:-apk-v1}"
+          tag="${APK_TAG:-apk-v2}"
           echo "downloading release assets of tag: $tag"
           gh release download "$tag" --pattern '*.apk' --dir apk --clobber
           ls -l apk
