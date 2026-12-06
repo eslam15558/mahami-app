@@ -1,0 +1,33 @@
+name: publish-screenshots
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: emulator-test run id to copy the screenshots from
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the artifact of that run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p shots
+          gh run download "${{ inputs.run_id }}" -n emulator-artifacts -D shots
+          find shots -type f | sort
+
+      - name: Attach the screenshots to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload apk-v1 shots/*.png shots/*.txt --clobber
+          gh release view apk-v1 --json assets --jq '.assets[].name'
