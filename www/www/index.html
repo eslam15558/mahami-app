@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f2a4a">
+<title>مهامي</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="fonts/app-fonts.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="seal">م</span><span class="bt">مهامي</span></div>
+  <div id="remind-bell" class="bell" hidden></div>
+</header>
+<main id="main"></main>
+<a href="#/new" class="fab" id="fab" aria-label="مهمة جديدة">+</a>
+<nav class="tabs" id="tabs">
+  <a href="#/today" data-t="today"><i>◉</i><span>النهاردة</span></a>
+  <a href="#/upcoming" data-t="upcoming"><i>▤</i><span>القادم</span></a>
+  <a href="#/all" data-t="all"><i>≡</i><span>الكل</span></a>
+  <a href="#/stats" data-t="stats"><i>▥</i><span>إحصائيات</span></a>
+  <a href="#/more" data-t="more"><i>⋯</i><span>المزيد</span></a>
+</nav>
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
