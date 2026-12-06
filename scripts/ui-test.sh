@@ -145,6 +145,9 @@ if has "العنوان"; then bad "still on the new-task form after tapping save
 if has "$TITLE"; then ok "task visible after saving"; else bad "task not visible after saving"; fi
 
 say "--- restart the app and look for the task again"
+say "--- app logcat before force-stop"
+adb logcat -d -s MahamiNative:D MahamiJS:D > "$ART/logcat-before-restart.txt" 2>&1 || true
+cat "$ART/logcat-before-restart.txt"
 adb shell am force-stop "$PKG" >/dev/null 2>&1
 sleep 1
 adb shell am start -n "$ACTIVITY" >/dev/null 2>&1
@@ -152,7 +155,50 @@ sleep 6
 shot "04-after-restart"
 dump
 save_texts "04-after-restart-text"
-if has "$TITLE"; then ok "task survived the restart"; else bad "task missing after restart"; fi
+say "--- app logcat after restart"
+adb logcat -d -s MahamiNative:D MahamiJS:D > "$ART/logcat-after-restart.txt" 2>&1 || true
+cat "$ART/logcat-after-restart.txt"
+
+# The task may have been saved but sit below the first screen (a task without a
+# date lands in a lower section, and uiautomator only sees what is on screen),
+# so search the whole home screen and the الكل tab before calling it missing.
+say "--- search for $TITLE after the restart"
+found_after_restart=0
+if has "$TITLE"; then
+ found_after_restart=1
+ say "search: found on the first screen"
+fi
+if [ "$found_after_restart" = 0 ]; then
+ for i in 1 2 3 4; do
+ scroll_down
+ dump || true
+ save_texts "04-after-restart-scroll-$i"
+ if has "$TITLE"; then
+ found_after_restart=1
+ say "search: found after scrolling down $i time(s)"
+ break
+ fi
+ say "search: not on screen after scroll $i"
+ done
+fi
+if [ "$found_after_restart" = 0 ]; then
+ if python3 scripts/ui.py find "الكل" "$UI_XML" >/dev/null 2>&1; then
+ tap "الكل" || true
+ sleep 2
+ shot "04b-all-tab"
+ dump || true
+ save_texts "04b-all-tab-text"
+ if has "$TITLE"; then
+ found_after_restart=1
+ say "search: found under the الكل tab"
+ else
+ say "search: not under the الكل tab"
+ fi
+ else
+ say "search: no الكل tab on the screen"
+ fi
+fi
+if [ "$found_after_restart" = 1 ]; then ok "task survived the restart"; else bad "task missing after restart (searched the first screen, four scrolls and the الكل tab)"; fi
 
 say "--- mark the task done"
 tap "$TITLE"
@@ -172,6 +218,9 @@ if has "منجزة"; then ok "task now shows منجزة"; else bad "task was not
 if has "إعادة فتح"; then ok "action switched to إعادة فتح"; else bad "done action did not switch"; fi
 
 say "--- restart once more to check the done state persisted"
+say "--- app logcat before the second force-stop"
+adb logcat -d -s MahamiNative:D MahamiJS:D > "$ART/logcat-before-restart2.txt" 2>&1 || true
+cat "$ART/logcat-before-restart2.txt"
 adb shell am force-stop "$PKG" >/dev/null 2>&1
 sleep 1
 adb shell am start -n "$ACTIVITY" >/dev/null 2>&1
@@ -179,10 +228,44 @@ sleep 6
 shot "07-done-after-restart"
 dump
 save_texts "07-done-after-restart-text"
-if has "أُنجزت اليوم"; then ok "done task listed under أُنجزت اليوم after restart"; else bad "done task not listed under أُنجزت اليوم after restart"; fi
+say "--- app logcat after the second restart"
+adb logcat -d -s MahamiNative:D MahamiJS:D > "$ART/logcat-after-restart2.txt" 2>&1 || true
+cat "$ART/logcat-after-restart2.txt"
+done_listed=0
+if has "أُنجزت اليوم"; then
+ done_listed=1
+ say "search: أُنجزت اليوم on the first screen"
+else
+ for i in 1 2 3 4; do
+ scroll_down
+ dump || true
+ save_texts "07-done-scroll-$i"
+ if has "أُنجزت اليوم"; then
+ done_listed=1
+ say "search: أُنجزت اليوم after scrolling down $i time(s)"
+ break
+ fi
+ say "search: أُنجزت اليوم not on screen after scroll $i"
+ done
+fi
+if [ "$done_listed" = 1 ]; then ok "done task listed under أُنجزت اليوم after restart"; else bad "done task not listed under أُنجزت اليوم after restart (searched the first screen and four scrolls)"; fi
 
 say "--- device log (last 400 lines)"
 adb logcat -d -t 400 > "$ART/logcat.txt" 2>&1 || true
+
+# The dump above only lands in the artifact, so this section of the CI log used
+# to be empty. Dump the whole buffer, keep the app's own lines (the WebView
+# console comes through the chromium tag, plus the app process, any Java crash
+# and the native bridge) and print them here as well.
+say "--- app logcat"
+adb logcat -d -v time > "$ART/logcat-full.txt" 2>&1 || true
+app_log_filter='chromium|CONSOLE|AndroidRuntime|FATAL|eslam\.mahami|om\.eslam\.maham|Bridge|StateStore'
+if grep -E "$app_log_filter" "$ART/logcat-full.txt" > "$ART/logcat-app.txt"; then
+  say "app logcat lines: $(wc -l < "$ART/logcat-app.txt" | tr -d ' ')"
+  cat "$ART/logcat-app.txt"
+else
+  say "WARN: no app lines matched in logcat (full buffer saved to $ART/logcat-full.txt)"
+fi
 
 say "--- result"
 if [ "$FAILURES" -eq 0 ]; then
