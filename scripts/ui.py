@@ -26,7 +26,15 @@ def centre(node):
     if len(nums) != 4:
         return None
     x1, y1, x2, y2 = (int(n) for n in nums)
-    return (x1 + x2) // 2, (y1 + y2) // 2
+    # A node that was never laid out (or is scrolled out of view) reports a
+    # zero-size or off-screen box; tapping its centre would hit the corner of
+    # the screen, so treat it as not found.
+    if x2 <= x1 or y2 <= y1:
+        return None
+    cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
+    if cx <= 0 or cy <= 0:
+        return None
+    return cx, cy
 
 
 def labels(node):
