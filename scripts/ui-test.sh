@@ -50,6 +50,9 @@ tap() {
     bad "element not on screen: $1"
     return 1
   fi
+  case "$pos" in
+    0\ *|*\ 0) bad "element '$1' has no usable box ($pos)"; return 1 ;;
+  esac
   say "tap '$1' at $pos"
   adb shell input tap $pos
   sleep 1
@@ -125,6 +128,7 @@ sleep 2
 shot "03-after-save"
 dump
 save_texts "03-after-save-text"
+if has "العنوان"; then bad "still on the new-task form after tapping save, so nothing was saved"; else ok "left the new-task form"; fi
 if has "$TITLE"; then ok "task visible after saving"; else bad "task not visible after saving"; fi
 
 say "--- restart the app and look for the task again"
@@ -143,6 +147,7 @@ sleep 1
 shot "05-task-detail"
 dump
 save_texts "05-task-detail-text"
+if has "أرشفة"; then ok "detail page opened"; else bad "detail page did not open"; fi
 if has "جديدة"; then ok "detail page shows the task as جديدة"; else bad "detail page does not show status جديدة"; fi
 
 tap "تم"
