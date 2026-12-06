@@ -5,11 +5,19 @@ var PRI = { high: 'عالية', med: 'متوسطة', low: 'منخفضة' };
 var STA = { todo: 'جديدة', doing: 'جارية', done: 'منجزة' };
 var state = load();
 
+function nat() { return window.AndroidApp && window.AndroidApp.loadState && window.AndroidApp.saveState ? window.AndroidApp : null; }
 function load() {
+  var n = nat();
+  if (n) { try { var raw = n.loadState(); if (raw) { var ns = JSON.parse(raw); if (ns && Array.isArray(ns.tasks)) return ns; } } catch (e) { } }
   try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.tasks)) return s; } catch (e) { }
   return { tasks: [] };
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('تعذر الحفظ — المساحة ممتلئة'); } }
+function save() {
+  var txt = JSON.stringify(state), ok = false, n = nat();
+  if (n) { try { ok = !!n.saveState(txt); } catch (e) { } }
+  try { localStorage.setItem(KEY, txt); ok = true; } catch (e) { }
+  if (!ok) toast('تعذر الحفظ — المساحة ممتلئة');
+}
 function uid() { return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function pad(n) { return (n < 10 ? '0' : '') + n; }

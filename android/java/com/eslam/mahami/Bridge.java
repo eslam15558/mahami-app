@@ -21,5 +21,13 @@ public class Bridge {
     public void saveBackup(String name, String text) { act.saveBackup(name, text); }
 
     @JavascriptInterface
+    public boolean saveState(String json) {
+        try { StateStore.write(act.getFilesDir(), json); return true; } catch (Throwable t) { return false; }
+    }
+
+    @JavascriptInterface
+    public String loadState() { return StateStore.read(act.getFilesDir()); }
+
+    @JavascriptInterface
     public String platform() { return "android"; }
 }

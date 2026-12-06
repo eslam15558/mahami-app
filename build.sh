@@ -11,7 +11,7 @@ OUT=$SRC/out
 rm -rf $OUT && mkdir -p $OUT/res $OUT/classes $OUT/dex $OUT/gen $OUT/assets && cp -r $SRC/www $OUT/assets/www
 
 $BT/aapt2 compile --dir $SRC/android/res -o $OUT/res/res.zip
-$BT/aapt2 link -o $OUT/base.apk -I $PLATFORM --manifest $SRC/android/AndroidManifest.xml -R $OUT/res/res.zip -A $OUT/assets --java $OUT/gen --min-sdk-version 23 --target-sdk-version 34 --version-code 1 --version-name 1.0 --auto-add-overlay
+$BT/aapt2 link -o $OUT/base.apk -I $PLATFORM --manifest $SRC/android/AndroidManifest.xml -R $OUT/res/res.zip -A $OUT/assets --java $OUT/gen --min-sdk-version 23 --target-sdk-version 34 --version-code 2 --version-name 1.0.1 --auto-add-overlay
 java -jar $SDK/ecj.jar -nowarn -source 1.7 -target 1.7 -proc:none -bootclasspath $PLATFORM -classpath $PLATFORM -d $OUT/classes $(find $SRC/android/java -name '*.java') $(find $OUT/gen -name '*.java')
 $BT/d8 --min-api 23 --lib $PLATFORM --output $OUT/dex $(find $OUT/classes -name '*.class')
 cp $OUT/base.apk $OUT/unsigned.apk
