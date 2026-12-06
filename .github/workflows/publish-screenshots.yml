@@ -29,5 +29,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release upload apk-v1 shots/*.png shots/*.txt --clobber
+          mapfile -t files < <(find shots -type f \( -name '*.png' -o -name '*.txt' \) | sort)
+          printf '%s\n' "${files[@]}"
+          gh release upload apk-v1 "${files[@]}" --clobber
           gh release view apk-v1 --json assets --jq '.assets[].name'
