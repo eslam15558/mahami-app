@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+# Emulator UI test for مهامي (com.eslam.mahami).
+#
+# Flow: install the APK, open the app, add a task, restart the app and check the
+# task is still there, then mark it done. A screenshot is saved for every step
+# under artifacts/ and the whole folder is uploaded as a workflow artifact.
+#
+# The script keeps going after a failed check so one report lists every problem.
+set -uo pipefail
+
+PKG="com.eslam.mahami"
+ACTIVITY="$PKG/.MainActivity"
+TITLE="TEST-TASK-1"
+ART="${ART_DIR:-artifacts}"
+APK_DIR="${APK_DIR:-apk}"
+UI_XML=/tmp/ui.xml
+FAILURES=0
+
+mkdir -p "$ART"
+
+say() { printf '%s\n' "$*"; }
+ok()  { say "PASS: $*"; }
+bad() { say "FAIL: $*"; FAILURES=$((FAILURES + 1)); }
+
+shot() {
+  adb exec-out screencap -p > "$ART/$1.png"
+  say "screenshot: $ART/$1.png"
+}
+
+dump() {
+  local i
+  for i in 1 2 3; do
+    if adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 \
+       && adb pull /sdcard/ui.xml "$UI_XML" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 1
+  done
+  say "WARN: uiautomator dump failed"
+  return 1
+}
+
+save_texts() { python3 scripts/ui.py texts "$UI_XML" > "$ART/$1.txt" 2>&1; }
+
+has() { python3 scripts/ui.py find "$1" "$UI_XML" >/dev/null 2>&1; }
+
+tap() {
+  local pos
+  if ! pos=$(python3 scripts/ui.py find "$1" "$UI_XML"); then
+    bad "element not on screen: $1"
+    return 1
+  fi
+  say "tap '$1' at $pos"
+  adb shell input tap $pos
+  sleep 1
+}
+
+scroll_down() { adb shell input swipe 540 1700 540 700 250; sleep 1; }
+
+apk_path=$(ls "$APK_DIR"/*.apk 2>/dev/null | head -n 1)
+if [ -z "$apk_path" ]; then
+  bad "no APK found in $APK_DIR"
+  say "RESULT: FAIL"
+  exit 1
+fi
+say "APK: $apk_path"
+
+adb wait-for-device
+adb shell wm dismiss-keyguard >/dev/null 2>&1
+adb shell input keyevent 82 >/dev/null 2>&1
+
+say "--- install"
+if adb install -r "$apk_path" > "$ART/install.log" 2>&1; then
+  ok "APK installed"
+else
+  bad "adb install failed (see artifacts/install.log)"
+  cat "$ART/install.log"
+  say "RESULT: FAIL"
+  exit 1
+fi
+adb shell pm list packages | grep -q "^package:$PKG$" && ok "package $PKG present" || bad "package $PKG missing after install"
+
+say "--- open the app"
+adb shell am force-stop "$PKG" >/dev/null 2>&1
+adb shell am start -n "$ACTIVITY" > "$ART/launch.log" 2>&1
+sleep 6
+shot "01-launch"
+dump
+save_texts "01-launch-text"
+if has "النهاردة"; then ok "home screen rendered"; else bad "home screen did not render"; fi
+
+say "--- add a task"
+tap "مهمة جديدة"
+sleep 1
+shot "02-new-task-form"
+dump
+save_texts "02-new-task-form-text"
+if has "العنوان"; then ok "new-task form opened"; else bad "new-task form did not open"; fi
+
+pos=$(python3 scripts/ui.py find-editable "$UI_XML" || true)
+if [ -n "$pos" ]; then
+  adb shell input tap $pos
+  sleep 1
+  adb shell input text "$TITLE"
+  sleep 1
+  adb shell input keyevent 111 >/dev/null 2>&1
+  sleep 1
+  ok "typed the title: $TITLE"
+else
+  bad "title field not found"
+fi
+
+saved=0
+for i in 1 2 3 4; do
+  dump
+  if python3 scripts/ui.py find "حفظ" "$UI_XML" >/dev/null 2>&1; then saved=1; break; fi
+  scroll_down
+done
+if [ "$saved" = 1 ]; then
+  tap "حفظ"
+else
+  bad "save button not found"
+fi
+sleep 2
+shot "03-after-save"
+dump
+save_texts "03-after-save-text"
+if has "$TITLE"; then ok "task visible after saving"; else bad "task not visible after saving"; fi
+
+say "--- restart the app and look for the task again"
+adb shell am force-stop "$PKG" >/dev/null 2>&1
+sleep 1
+adb shell am start -n "$ACTIVITY" >/dev/null 2>&1
+sleep 6
+shot "04-after-restart"
+dump
+save_texts "04-after-restart-text"
+if has "$TITLE"; then ok "task survived the restart"; else bad "task missing after restart"; fi
+
+say "--- mark the task done"
+tap "$TITLE"
+sleep 1
+shot "05-task-detail"
+dump
+save_texts "05-task-detail-text"
+if has "جديدة"; then ok "detail page shows the task as جديدة"; else bad "detail page does not show status جديدة"; fi
+
+tap "تم"
+sleep 2
+shot "06-marked-done"
+dump
+save_texts "06-marked-done-text"
+if has "منجزة"; then ok "task now shows منجزة"; else bad "task was not marked done"; fi
+if has "إعادة فتح"; then ok "action switched to إعادة فتح"; else bad "done action did not switch"; fi
+
+say "--- restart once more to check the done state persisted"
+adb shell am force-stop "$PKG" >/dev/null 2>&1
+sleep 1
+adb shell am start -n "$ACTIVITY" >/dev/null 2>&1
+sleep 6
+shot "07-done-after-restart"
+dump
+save_texts "07-done-after-restart-text"
+if has "أُنجزت اليوم"; then ok "done task listed under أُنجزت اليوم after restart"; else bad "done task not listed under أُنجزت اليوم after restart"; fi
+
+say "--- device log (last 400 lines)"
+adb logcat -d -t 400 > "$ART/logcat.txt" 2>&1 || true
+
+say "--- result"
+if [ "$FAILURES" -eq 0 ]; then
+  say "RESULT: PASS"
+  exit 0
+fi
+say "RESULT: FAIL ($FAILURES failed checks)"
+exit 1
