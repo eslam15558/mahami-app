@@ -1,8 +1,7 @@
 name: emulator-test
 
 on:
-  push:
-    branches: [main]
+  # Manual only: a push to main must not start an emulator run on its own.
   workflow_dispatch:
 
 permissions:
