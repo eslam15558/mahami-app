@@ -106,19 +106,32 @@ if [ -n "$pos" ]; then
   sleep 1
   adb shell input text "$TITLE"
   sleep 1
-  adb shell input keyevent 111 >/dev/null 2>&1
+  # Tap the form heading to blur the field; that also closes the keyboard, which
+  # otherwise swallows the swipes used below to reach the save button.
+  dump
+  tap "مهمة جديدة" || true
   sleep 1
   ok "typed the title: $TITLE"
 else
   bad "title field not found"
 fi
 
+# Enter inside the only text field submits the form implicitly.
+adb shell input keyevent 66 >/dev/null 2>&1
+sleep 2
+dump
 saved=0
-for i in 1 2 3 4; do
-  dump
-  if python3 scripts/ui.py find "حفظ" "$UI_XML" >/dev/null 2>&1; then saved=1; break; fi
-  scroll_down
-done
+if has "العنوان"; then
+  for i in 1 2 3 4 5 6 7 8; do
+    if python3 scripts/ui.py find "حفظ" "$UI_XML" >/dev/null 2>&1; then saved=1; break; fi
+    adb shell input swipe 540 1400 540 500 300
+    sleep 1
+    dump
+  done
+else
+  saved=1
+  say "the form closed after Enter"
+fi
 if [ "$saved" = 1 ]; then
   tap "حفظ"
 else
