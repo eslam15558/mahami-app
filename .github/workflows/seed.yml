@@ -18,7 +18,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/bundle
-          gh release download apk-v1 --pattern 'source.zip' --dir /tmp/bundle --clobber
+          gh release download apk-v2 --pattern 'source.zip' --dir /tmp/bundle --clobber
           unzip -l /tmp/bundle/source.zip | tail -5
 
       - name: Unpack the bundle into the working tree
