@@ -26,6 +26,9 @@ jobs:
           set -euo pipefail
           unzip -o /tmp/bundle/source.zip -d .
           rm -rf www/www
+          # A workflow file needs the "workflows" permission, which GITHUB_TOKEN
+          # does not have, so the workflow file is added separately.
+          rm -f .github/workflows/emulator-test.yml
           find . -path ./.git -prune -o -type f -print | sort | head -50
 
       - name: Commit and push
@@ -35,5 +38,5 @@ jobs:
           git config user.email "eslam15558@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
-          git commit -m "Add the app source, the emulator test workflow and the test scripts"
+          git commit -m "Add the app source, the test scripts and the README"
           git push
